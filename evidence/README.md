@@ -12,7 +12,7 @@ Run links and outputs collected during the labs, for the capstone.
 
 ## Lab 4: evidence store
 
-- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in that file is redacted; nothing else in it is changed. The redaction covers that file only. The same address is the author email on four merge commits made in the GitHub web interface before 2026-12-03 (pull requests 1, 2, 5 and 6). I have since turned on GitHub's email privacy setting, so later merges use a noreply address. The earlier commits are left as they are, because changing them would mean rewriting history.
+- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in that file is redacted; nothing else in it is changed. The redaction covers that file only. The same address is the author email on four merge commits made in the GitHub web interface up to 2026-12-03 (pull requests 1, 2, 5 and 6). I have since turned on GitHub's email privacy setting, so later merges use a noreply address. The earlier commits are left as they are, because changing them would mean rewriting history.
 - Gate fully green once stage 01 state exists: https://github.com/joseruiz1571/cgegcp/actions/runs/47128581368
 
 ## Lab 5: reports and separation of duties
