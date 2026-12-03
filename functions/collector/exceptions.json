@@ -1,3 +1,13 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "check_id": "CHK-STG-03",
+      "resource": "gcf-v2-sources-451218791865-us-central1",
+      "reason": "Google creates this bucket to hold Cloud Run functions source and leaves public access prevention at inherited. Google's documentation does not say whether changing settings on it is supported, so enforcing prevention could break function deploys. The bucket has no public bindings (CHK-STG-01 passes) and uniform bucket-level access is on (CHK-STG-02 passes), so nothing is exposed today. Accepted for 30 days. Before expiry: test enforcing prevention, redeploy one function, and either keep the fix or renew this decision with what the test showed.",
+      "source_consulted": "https://docs.cloud.google.com/storage/docs/public-access-prevention and https://docs.cloud.google.com/functions/docs/building, both read 2026-12-03. The first says projects with no Organization should use the bucket-level setting. The second names the bucket and says nothing about changing its settings.",
+      "accepted_by": "joseruiz1571",
+      "accepted_on": "2026-12-03",
+      "expires_on": "2027-01-02"
+    }
+  ]
 }
