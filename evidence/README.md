@@ -19,3 +19,8 @@ Run links and outputs collected during the labs, for the capstone.
 
 - `grc-reporter` cannot write to the evidence store: [`02-reporter-write-denied.txt`](02-reporter-write-denied.txt)
 - SSP validated against the NIST OSCAL 1.1.2 SSP schema with `labs/05-reports/validate_ssp.py`: `VALID`
+
+## Lab 6: enforcement
+
+- Preventive gate denies a loose bucket and a service account key (CHK-STG-01, CHK-STG-02, CHK-IAM-02): [`03-gate-failed.txt`](03-gate-failed.txt)
+- Remediator raised from `report_only` to `approve` through a reviewed pull request: https://github.com/joseruiz1571/cgegcp/pull/2

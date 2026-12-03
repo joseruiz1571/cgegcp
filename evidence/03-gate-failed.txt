@@ -1,0 +1,8 @@
+Gate run: https://github.com/joseruiz1571/cgegcp/actions/runs/47135141652
+Pull request (closed, not merged): https://github.com/joseruiz1571/cgegcp/pull/3
+Job: plan-and-check (00-foundation), conclusion: failure
+
+FAIL - stages/00-foundation/plan.json - main - CHK-IAM-02: google_service_account_key.nope creates a service account key. Workloads use attached identities; CI uses Workload Identity Federation.
+FAIL - stages/00-foundation/plan.json - main - CHK-STG-01: google_storage_bucket.loose must set public_access_prevention = "enforced".
+FAIL - stages/00-foundation/plan.json - main - CHK-STG-02: google_storage_bucket.loose must set uniform_bucket_level_access = true.
+6 tests, 3 passed, 0 warnings, 3 failures, 0 exceptions
