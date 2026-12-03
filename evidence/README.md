@@ -4,5 +4,8 @@ Run links and outputs collected during the labs, for the capstone.
 
 ## Lab 3: policy gate
 
-- Gate passing run: (added below once it runs)
-- Gate failing run (CHK-IAM-01, deliberate `roles/editor` grant): (added below once it runs)
+- Gate on a clean branch, stage 00 passing: https://github.com/joseruiz1571/cgegcp/actions/runs/47125767835
+  (Stage 02 fails to plan in this run. It reads stage 01's state, which does not exist until Lab 4. That is a planning error, not a policy denial.)
+- Gate failing on a deliberate `roles/editor` grant: https://github.com/joseruiz1571/cgegcp/actions/runs/47126045299
+  `FAIL - stages/00-foundation/plan.json - main - CHK-IAM-01: google_project_iam_member.oops grants basic role roles/editor. Use a predefined or custom role.`
+- The grant was reverted in the next commit. It was never applied to the project.
