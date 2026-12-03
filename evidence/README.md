@@ -23,4 +23,5 @@ Run links and outputs collected during the labs, for the capstone.
 ## Lab 6: enforcement
 
 - Preventive gate denies a loose bucket and a service account key (CHK-STG-01, CHK-STG-02, CHK-IAM-02): [`03-gate-failed.txt`](03-gate-failed.txt)
+- A POA&M line traced to its Firestore document and its asset record: [`04-poam-line-traced.txt`](04-poam-line-traced.txt).
 - Remediator raised from `report_only` to `approve` through a pull request with the gate green: https://github.com/joseruiz1571/cgegcp/pull/2. This is a one-person project, so the pull request was self-merged with no second reviewer.

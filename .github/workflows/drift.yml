@@ -45,5 +45,11 @@ jobs:
           done
           if [ -n "$drifted" ]; then
             { echo "Drift detected in:$drifted"; echo; for s in $drifted; do echo "### $s"; echo '```'; grep -E '^\s+[~+-]|^Plan:' "/tmp/$s.txt" | head -60; echo '```'; done; } > /tmp/body.md
-            gh issue create --title "Drift detected $(date -u +%F)" --body-file /tmp/body.md
+            # One open drift issue at a time: a second night of the same drift adds a comment, not a new issue.
+            open=$(gh issue list --state open --search "Drift detected in:title" --json number --jq '.[0].number // empty')
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file /tmp/body.md
+            else
+              gh issue create --title "Drift detected $(date -u +%F)" --body-file /tmp/body.md
+            fi
           fi

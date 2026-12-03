@@ -41,9 +41,9 @@ The POA&M carries `disposition`, `exception_expires` and `exception_reason` for 
 
 | Rule | File | Blocks | Maps to |
 |---|---|---|---|
-| Basic roles | `policy/iam.rego` | Any IAM resource granting `roles/owner`, `roles/editor`, `roles/viewer` | `CHK-IAM-01` · AC-6 |
+| Basic roles | `policy/iam.rego` | A project, bucket or service account `_iam_member` or `_iam_binding` resource granting `roles/owner`, `roles/editor` or `roles/viewer` | `CHK-IAM-01` · AC-6 |
 | Service account keys | `policy/iam.rego` | Any `google_service_account_key` | `CHK-IAM-02` · IA-5 |
-| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; any public bucket member | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
+| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; a `google_storage_bucket_iam_member` naming `allUsers` or `allAuthenticatedUsers` | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
 | Dedicated remediator | `policy/remediation.rego` | `grc-remediator` running as any identity but its own | AC-5, AC-6 |
 
 ## Design controls
@@ -55,11 +55,27 @@ The POA&M carries `disposition`, `exception_expires` and `exception_reason` for 
 | Reports bucket: retention policy locked (WORM); reporter can only create objects | Stage 3, 4 | AU-9, AU-11 |
 | Audit logs kept 365 days in `grc-audit-logs` (the `_Default` bucket keeps 30) | Stage 2 | AU-11 |
 | Every collector run stamps `run_id` and `collected_at`; document IDs are check + resource | Stage 3 | AU-3, CA-7 |
-| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | CM-3 |
-| CI holds read-only roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | IA-5, AC-6 |
+| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green, which a ruleset on `main` has required since 2026-12-03. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | CM-3 |
+| CI holds read-only project roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | IA-5, AC-6 |
+| A ruleset on `main` requires a pull request and all eight checks (seven gate jobs, one self-check), with no bypass | GitHub ruleset `main requires the gate` | CM-3 |
 
 ## Blast radius
 
-- **`grc-remediator`** holds two grants, both in `stages/06-enforcement/main.tf`. For acting on resources, custom role `grcBucketRemediator`: `storage.buckets.get`, `storage.buckets.getIamPolicy`, `storage.buckets.setIamPolicy`, `storage.buckets.update`. For its records, `roles/datastore.user`: it reads failing results from Firestore and writes what it did to the `remediations` collection. It cannot read or delete objects, delete a bucket, or touch any resource type beyond buckets and Firestore documents. In `report_only` mode it changes nothing.
+- **`grc-remediator`** holds two grants, both in `stages/06-enforcement/main.tf`. For acting on resources, custom role `grcBucketRemediator`: `storage.buckets.get`, `storage.buckets.getIamPolicy`, `storage.buckets.setIamPolicy`, `storage.buckets.update`. For its records, `roles/datastore.user`: it reads failing results from Firestore and writes what it did to the `remediations` collection. The role itself cannot read or delete objects or delete a bucket, and it reaches no resource type beyond buckets and Firestore documents. In `report_only` mode it changes nothing. The role is granted on the whole project, so it covers the state and reports buckets too.
 - **`grc-collector`**: `cloudasset.viewer` + `datastore.user`. It can't change any resource.
-- **CI**: the read-only roles in `labs/03-foundation/ci-roles.txt`, plus write access to the state lock. CI never applies.
+- **`grc-narrator`** (optional Stage 5): `aiplatform.user` on the project, plus `storage.objectViewer` and `storage.objectCreator` on the reports bucket. It reads reports and writes the digest beside them.
+- **`grc-builder`**: `cloudbuild.builds.builder` on the project, which the function builds need.
+- **CI**: the read-only roles in `labs/03-foundation/ci-roles.txt`, plus `storage.objectUser` on the state bucket and `storage.objectViewer` on the function source bucket. CI never applies.
+
+## Known limits
+
+These were found by an outside review of this repo on 2026-12-03. Each is marked **read** (confirmed by reading the code or the role) or **reported** (the review tested it; not re-run here). None is fixed yet.
+
+- **The gate reads its rules from the pull request it is checking** (read: `gate.yml` runs `conftest -p policy` on the branch checkout). A pull request that edits `policy/` can weaken the gate that judges it.
+- **The gate rules cover fewer resource types than their names suggest** (read: `policy/iam.rego`, `policy/storage.rego`). A basic role inside a `google_project_iam_policy` document, and a public member inside a bucket `_iam_binding` or `_iam_policy`, are not matched. The basic-role and bucket rules also skip a resource whose planned actions include `delete`, which includes a replace.
+- **CI can write to the state bucket** (read: `ci-roles.txt`, `gate.yml`, `drift.yml`). Plans run with `-lock=false`, so the write half of `storage.objectUser` is unused and wider than CI needs.
+- **The remediator could widen its own access** (reported, not tried). `storage.buckets.setIamPolicy` would let it grant itself object roles on any bucket.
+- **The build identity reaches every bucket** (reported). `cloudbuild.builds.builder` is project-wide.
+- **The evidence store can be rewritten** (read: `stages/03-evidence-store`, `stages/06-enforcement`). The collector and the remediator both hold `datastore.user` on the whole database, Firestore writes are not audit logged, and each run overwrites the last result. History lives in the report objects in the locked bucket and in logs.
+- **An approval is a typed name** (read: `labs/06-loop/approve.py`). `approved_by` comes from the local gcloud account setting, and nothing checks it against an audit log.
+- **Nobody independent reviews anything.** One person writes, accepts exceptions and merges.
