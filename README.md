@@ -39,7 +39,7 @@ Each stage is its own Terraform root with its own state. The checks and their co
 
 You need the tools and logins in [`docs/SETUP.md`](docs/SETUP.md): a project with billing and a budget, `gcloud` signed in twice (user and application default), Terraform, Python and conftest. Run everything from the repo root unless a step says otherwise. Replace `YOUR_PROJECT_ID` and `YOUR_GITHUB_USER`.
 
-Seven steps happen outside Terraform. They are marked **(outside Terraform)**.
+Eight steps happen outside Terraform. They are marked **(outside Terraform)**. This is the order I followed, written up afterwards. I have not rebuilt from an empty project to test it.
 
 1. **Fork and clone** this repo, then build the Python environment.
 
@@ -70,25 +70,27 @@ Seven steps happen outside Terraform. They are marked **(outside Terraform)**.
 
 5. **(outside Terraform) Set up the fork on GitHub.** Add the two repository variables the script prints (`GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`), turn on Actions, enable the `drift` workflow, and turn on Issues so drift has somewhere to report.
 
-6. **Stages 1 and 2, discovery then activation.** Apply `01-discovery`, then `02-activation`, then apply `01-discovery` once more so the stored measurement shows the gap closed. The gate cannot plan stage 2 until stage 1 has state, so the first pull request on a new fork is red on `02-activation` until this step is done.
+6. **(outside Terraform) Turn on Data Access logs for Cloud Storage** in the console: IAM & Admin, Audit Logs, Google Cloud Storage, tick Data Read and Data Write. Stage 2 then adopts and manages that setting. This is the course's instruction (`labs/02-toolkit/README.md`).
 
-7. **Stage 3, evidence store.** Apply `03-evidence-store`. The reports bucket's retention lock is permanent.
+7. **Stages 1 and 2, discovery then activation.** Apply `01-discovery`, then `02-activation`, then apply `01-discovery` once more so the stored measurement shows the gap closed. The gate cannot plan stage 2 until stage 1 has state, so the first pull request on a new fork is red on `02-activation` until this step is done.
 
-8. **(outside Terraform) Run the arm script again**, now that the function source bucket exists, so CI can read it. Same command as step 4.
+8. **Stage 3, evidence store.** Apply `03-evidence-store`. The reports bucket's retention lock is permanent.
 
-9. **(outside Terraform) Load the control mappings** into Firestore. Run this again whenever `controls.json` changes.
+9. **(outside Terraform) Run the arm script again**, now that the function source bucket exists, so CI can read it. Same command as step 4.
+
+10. **(outside Terraform) Load the control mappings** into Firestore. Run this again whenever `controls.json` changes.
 
    ```bash
    .venv/bin/python labs/04-evidence/seed_frameworks.py YOUR_PROJECT_ID
    ```
 
-10. **(outside Terraform) Deal with the first real finding.** On my project, Google had granted `roles/editor` to two default service accounts when the first function was built, and `CHK-IAM-01` failed until I removed those grants. The commands are in `labs/04-evidence/README.md`.
+11. **(outside Terraform) Deal with the first real finding.** On my project, Google had granted `roles/editor` to two default service accounts when the first function was built, and `CHK-IAM-01` failed until I removed those grants. The commands are in `labs/04-evidence/README.md`.
 
-11. **Stages 4 and 6.** Apply `04-reporting` and `06-enforcement`. Stage 5 is optional. Stage 6 starts in `report_only`; the mode is the one line in `stages/06-enforcement/terraform.tfvars`.
+12. **Stages 4 and 6.** Apply `04-reporting` and `06-enforcement`. Stage 5 is optional. Stage 6 starts in `report_only`; the mode is the one line in `stages/06-enforcement/terraform.tfvars`.
 
-12. **(outside Terraform) Add the ruleset** on `main`: require a pull request and the eight checks (`plan-and-check` for each of the seven stages, and `self-check`).
+13. **(outside Terraform) Add the ruleset** on `main`: require a pull request and the eight checks (`plan-and-check` for each of the seven stages, and `self-check`).
 
-13. **Wait.** The schedule does the rest. Nothing below is run by hand.
+14. **Wait.** The schedule does the rest. Nothing below is run by hand.
 
 ## What runs, and when
 
@@ -122,7 +124,7 @@ The proofs the rubric asks for, with what each one shows, are listed in [`eviden
 
 - **Independent review.** I write the change, accept the exception and merge the pull request. The record shows who and when.
 - **That the evidence store was never edited.** Two service accounts can rewrite it and those writes are not logged. The reports in the locked bucket are the durable record.
-- **A long run history.** The first scheduled collection was 2026-12-04. Runs before that date were started by hand while building.
+- **A long run history.** Every run up to 2026-12-03 was started by hand while building. Scheduled runs are due to begin 2026-12-04.
 
 The full list is under Known limits in [`docs/CONTROLS.md`](docs/CONTROLS.md).
 
