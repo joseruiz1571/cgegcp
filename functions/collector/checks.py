@@ -1,4 +1,4 @@
-"""The pipeline's five checks, as code.
+"""The pipeline's six checks, as code.
 
 Each check reads Cloud Asset Inventory data (already fetched by main.py) and returns
 one result per resource: status "pass" or "fail", plus the evidence the decision was
@@ -61,3 +61,27 @@ def chk_log_01(project, audit_configs):
             types |= {lc.get("logType") for lc in c.get("auditLogConfigs", [])}
     return [_result("CHK-LOG-01", project, REQUIRED_DATA_ACCESS <= types,
                     {"storage_log_types": sorted(t for t in types if t)})]
+
+
+def chk_stg_03(buckets):
+    """Public access prevention enforced on every bucket: a public grant is refused, not only detected."""
+    out = []
+    for name, data in buckets.items():
+        pap = data.get("iamConfiguration", {}).get("publicAccessPrevention", "inherited")
+        out.append(_result("CHK-STG-03", name, pap == "enforced", {"publicAccessPrevention": pap}))
+    return out
+
+
+def disposition(result, exceptions, today):
+    """What was decided about a finding, kept apart from the finding itself.
+
+    The status stays "fail": an exception is a dated decision, not a pass. `today` and
+    `expires_on` are ISO dates (YYYY-MM-DD), which compare correctly as text.
+    """
+    if result["status"] != "fail":
+        return {"disposition": None, "exception": None}
+    for e in exceptions:
+        if e["check_id"] == result["check_id"] and e["resource"] == result["resource"]:
+            state = "accepted" if today <= e["expires_on"] else "exception_expired"
+            return {"disposition": state, "exception": e}
+    return {"disposition": "open", "exception": None}

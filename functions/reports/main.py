@@ -49,6 +49,10 @@ def poam(assessments, now):
             "csf": ";".join(a["csf"]), "sp800_53": ";".join(a["sp800_53"]),
             "first_detected": opened.isoformat(), "days_open": (now - opened).days,
             "last_collected": a["collected_at"].isoformat(), "run_id": a["run_id"],
+            # The decision about the finding. It never changes the status above.
+            "disposition": a.get("disposition") or "open",
+            "exception_expires": (a.get("exception") or {}).get("expires_on", ""),
+            "exception_reason": (a.get("exception") or {}).get("reason", ""),
         })
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(rows[0]) if rows else ["poam_id"])
@@ -73,7 +77,9 @@ def sar(assessments, mappings, frameworks, now):
     lines += ["", "## Checks", ""]
     for cid, m in sorted(mappings.items()):
         rs = [a for a in assessments if a["check_id"] == cid]
-        fails = [a["resource"] for a in rs if a["status"] == "fail"]
+        fails = [a["resource"] + (f" (exception accepted until {a['exception']['expires_on']})"
+                                  if a.get("disposition") == "accepted" else "")
+                 for a in rs if a["status"] == "fail"]
         lines.append(f"- **{cid}** {m['title']} (800-53: {', '.join(m['sp800_53'])}): "
                      f"{len(rs) - len(fails)} pass, {len(fails)} fail")
         lines += [f"  - fail: `{r}`" for r in fails]

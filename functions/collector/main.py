@@ -19,6 +19,8 @@ import checks
 
 PROJECT = os.environ["GCP_PROJECT_ID"]
 CONTROLS = json.loads((pathlib.Path(__file__).parent / "controls.json").read_text())["checks"]
+# Dated, reviewed decisions not to fix a finding yet. Changed only through a pull request.
+EXCEPTIONS = json.loads((pathlib.Path(__file__).parent / "exceptions.json").read_text())["exceptions"]
 
 
 def _d(msg):
@@ -56,6 +58,7 @@ def run_checks():
     project = f"//cloudresourcemanager.googleapis.com/projects/{PROJECT}"
     return (checks.chk_stg_01(buckets, bucket_policies)
             + checks.chk_stg_02(buckets)
+            + checks.chk_stg_03(buckets)
             + checks.chk_iam_01(project, proj_policy.get("bindings", []))
             + checks.chk_iam_02(project, keys)
             + checks.chk_log_01(project, proj_policy.get("auditConfigs", [])))
@@ -81,7 +84,8 @@ def handler(request):
         first_failed = ((before.get("first_failed_at") or now) if before.get("status") == "fail" else now) \
             if r["status"] == "fail" else None
         batch.set(db.collection("assessments").document(did), {
-            **r, "title": ctl["title"], "severity": ctl["severity"],
+            **r, **checks.disposition(r, EXCEPTIONS, now.date().isoformat()),
+            "title": ctl["title"], "severity": ctl["severity"],
             "csf": ctl["csf"], "sp800_53": ctl["sp800_53"], "first_failed_at": first_failed,
             "collected_at": now, "run_id": run_id, "collector": "grc-collector",
         }, merge=True)

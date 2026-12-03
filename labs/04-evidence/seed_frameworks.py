@@ -18,6 +18,7 @@ from google.cloud import firestore
 CSF = {
     "PR.AA-01": "Identities and credentials for authorized users, services, and hardware are managed by the organization",
     "PR.AA-05": "Access permissions, entitlements, and authorizations are defined in a policy, managed, enforced, and reviewed, and incorporate the principles of least privilege and separation of duties",
+    "PR.PS-01": "Configuration management practices are established and applied",
     "PR.DS-01": "The confidentiality, integrity, and availability of data-at-rest are protected",
     "PR.PS-04": "Log records are generated and made available for continuous monitoring",
 }

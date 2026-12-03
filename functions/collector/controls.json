@@ -14,6 +14,12 @@
       "sp800_53": ["AC-3", "AC-6"],
       "severity": "medium"
     },
+    "CHK-STG-03": {
+      "title": "Public access prevention is enforced on every bucket",
+      "csf": ["PR.PS-01", "PR.AA-05"],
+      "sp800_53": ["CM-6", "AC-3"],
+      "severity": "medium"
+    },
     "CHK-IAM-01": {
       "title": "No service account holds a basic role (Owner, Editor, Viewer)",
       "csf": ["PR.AA-05"],

@@ -1,8 +1,9 @@
-"""Run the pipeline's five checks from your laptop, against your project, and print the results.
+"""Run the pipeline's six checks from your laptop, against your project, and print the results.
 
 Same code the Stage 3 collector runs (functions/collector), minus the Firestore write.
 Usage (repo root):  python3 labs/02-toolkit/run_checks.py <PROJECT_ID> [CHECK_ID]
 """
+import datetime
 import os
 import pathlib
 import sys
@@ -27,3 +28,5 @@ for r in main.run_checks():
     print(f'{r["check_id"]}  {r["status"].upper():4}  {r["resource"]}')
     if r["status"] == "fail":
         print(f'      evidence: {r["evidence"]}')
+        d = main.checks.disposition(r, main.EXCEPTIONS, datetime.date.today().isoformat())
+        print(f'      disposition: {d["disposition"]}' + (f' (exception expiry {d["exception"]["expires_on"]})' if d["exception"] else ""))
