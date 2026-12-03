@@ -77,5 +77,6 @@ These were found by an outside review of this repo on 2026-12-03. Each is marked
 - **The remediator could widen its own access** (reported, not tried). `storage.buckets.setIamPolicy` would let it grant itself object roles on any bucket.
 - **The build identity reaches every bucket** (reported). `cloudbuild.builds.builder` is project-wide.
 - **The evidence store can be rewritten** (read: `stages/03-evidence-store`, `stages/06-enforcement`). The collector and the remediator both hold `datastore.user` on the whole database, Firestore writes are not audit logged, and each run overwrites the last result. History lives in the report objects in the locked bucket and in logs.
+- **The retention lock protects each report for one day** (read: `gcloud storage buckets describe` shows a locked retention period of 86,400 seconds). The lock can never be shortened or removed, and no pipeline identity can delete or replace a report at any age. After a report's first 24 hours, an account with delete permission on the bucket, such as the project owner, could remove it.
 - **An approval is a typed name** (read: `labs/06-loop/approve.py`). `approved_by` comes from the local gcloud account setting, and nothing checks it against an audit log.
 - **Nobody independent reviews anything.** One person writes, accepts exceptions and merges.
