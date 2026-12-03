@@ -1,0 +1,69 @@
+# One POA&M line traced back to its Firestore document and the asset record behind it.
+# Captured 2026-12-03T16:36:24Z. The access token is held in $T and never printed.
+
+## 1. The POA&M line, in the locked reports bucket
+
+$ gcloud storage cat gs://cge-gcp-lab-jrv-reports/poam/2026-12-03T162624Z-poam.csv
+poam_id,check_id,weakness,resource,severity,csf,sp800_53,first_detected,days_open,last_collected,run_id,disposition,exception_expires,exception_reason
+CHK-STG-03_9967e7b8386f5d92,CHK-STG-03,Public access prevention is enforced on every bucket,gcf-v2-sources-451218791865-us-central1,medium,PR.PS-01;PR.AA-05,CM-6;AC-3,2026-12-03T16:26:02.279193+00:00,0,2026-12-03T16:26:02.279193+00:00,e6a14d46-34e2-4443-8da0-465022909b7e,open,,
+
+## 2. The Firestore document with the same poam_id and run_id
+
+$ T=$(gcloud auth print-access-token)
+$ curl -s -H "Authorization: Bearer $T" "https://firestore.googleapis.com/v1/projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-03_9967e7b8386f5d92?mask.fieldPaths=check_id&mask.fieldPaths=resource&mask.fieldPaths=status&mask.fieldPaths=evidence&mask.fieldPaths=run_id&mask.fieldPaths=collected_at&mask.fieldPaths=disposition"
+{
+  "name": "projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-03_9967e7b8386f5d92",
+  "fields": {
+    "run_id": {
+      "stringValue": "e6a14d46-34e2-4443-8da0-465022909b7e"
+    },
+    "resource": {
+      "stringValue": "gcf-v2-sources-451218791865-us-central1"
+    },
+    "disposition": {
+      "stringValue": "open"
+    },
+    "collected_at": {
+      "timestampValue": "2026-12-03T16:26:02.279193Z"
+    },
+    "status": {
+      "stringValue": "fail"
+    },
+    "check_id": {
+      "stringValue": "CHK-STG-03"
+    },
+    "evidence": {
+      "mapValue": {
+        "fields": {
+          "publicAccessPrevention": {
+            "stringValue": "inherited"
+          }
+        }
+      }
+    }
+  },
+  "createTime": "2026-12-03T16:26:03.663707Z",
+  "updateTime": "2026-12-03T16:26:03.663707Z"
+}
+
+
+## 3. The asset record the collector read, from Cloud Asset Inventory
+
+$ gcloud asset list --project cge-gcp-lab-jrv --asset-types=storage.googleapis.com/Bucket --content-type=resource --filter='name:gcf-v2-sources' --format='yaml(name,assetType,updateTime,resource.data.iamConfiguration)'
+---
+assetType: storage.googleapis.com/Bucket
+name: //storage.googleapis.com/gcf-v2-sources-451218791865-us-central1
+resource:
+  data:
+    iamConfiguration:
+      bucketPolicyOnly:
+        enabled: true
+        lockedTime: '2027-03-03T14:28:37.560Z'
+      publicAccessPrevention: inherited
+      uniformBucketLevelAccess:
+        enabled: true
+        lockedTime: '2027-03-03T14:28:37.560Z'
+updateTime: '2026-12-03T14:28:37.560523Z'
+
+# Note: this document shows the state at capture time. The collector overwrites each
+# document on every run, so later runs change run_id, collected_at and disposition.

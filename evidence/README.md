@@ -12,7 +12,7 @@ Run links and outputs collected during the labs, for the capstone.
 
 ## Lab 4: evidence store
 
-- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in that file is redacted; nothing else in it is changed.
+- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in that file is redacted; nothing else in it is changed. The redaction covers that file only. The same address is the author email on four merge commits made in the GitHub web interface up to 2026-12-03 (pull requests 1, 2, 5 and 6). I have since turned on GitHub's email privacy setting, so later merges use a noreply address. The earlier commits are left as they are, because changing them would mean rewriting history.
 - Gate fully green once stage 01 state exists: https://github.com/joseruiz1571/cgegcp/actions/runs/47128581368
 
 ## Lab 5: reports and separation of duties
@@ -23,4 +23,5 @@ Run links and outputs collected during the labs, for the capstone.
 ## Lab 6: enforcement
 
 - Preventive gate denies a loose bucket and a service account key (CHK-STG-01, CHK-STG-02, CHK-IAM-02): [`03-gate-failed.txt`](03-gate-failed.txt)
+- A POA&M line traced to its Firestore document and its asset record: [`04-poam-line-traced.txt`](04-poam-line-traced.txt).
 - Remediator raised from `report_only` to `approve` through a pull request with the gate green: https://github.com/joseruiz1571/cgegcp/pull/2. This is a one-person project, so the pull request was self-merged with no second reviewer.

@@ -1,5 +1,5 @@
 # Policy gate: every pull request plans every stage and checks the plan against policy/*.rego.
-# Preventive control for CHK-IAM-01, CHK-IAM-02, CHK-STG-01, CHK-STG-02 and the remediator identity.
+# Preventive control for CHK-IAM-01, CHK-IAM-02, CHK-STG-01, CHK-STG-02, CHK-STG-03 and the remediator identity.
 # Skips itself until YOUR fork is armed (labs/03-foundation/arm-your-fork.sh). Upstream is never armed.
 name: gate
 on:
