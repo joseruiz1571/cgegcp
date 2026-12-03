@@ -14,3 +14,8 @@ Run links and outputs collected during the labs, for the capstone.
 
 - Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in the output is redacted; nothing else is changed.
 - Gate fully green once stage 01 state exists: https://github.com/joseruiz1571/cgegcp/actions/runs/47128581368
+
+## Lab 5: reports and separation of duties
+
+- `grc-reporter` cannot write to the evidence store: [`02-reporter-write-denied.txt`](02-reporter-write-denied.txt)
+- SSP validated against the NIST OSCAL 1.1.2 SSP schema with `labs/05-reports/validate_ssp.py`: `VALID`

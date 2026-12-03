@@ -1,0 +1,8 @@
+$ curl -X PATCH (as grc-reporter) .../documents/assessments/sod-test
+{
+  "error": {
+    "code": 403,
+    "message": "Missing or insufficient permissions.",
+    "status": "PERMISSION_DENIED"
+  }
+}
