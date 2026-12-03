@@ -12,15 +12,15 @@ Run links and outputs collected during the labs, for the capstone.
 
 ## Lab 4: evidence store
 
-- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in the output is redacted; nothing else is changed.
+- Locked retention refuses a delete: [`01-retention-delete-denied.txt`](01-retention-delete-denied.txt). The account email in that file is redacted; nothing else in it is changed.
 - Gate fully green once stage 01 state exists: https://github.com/joseruiz1571/cgegcp/actions/runs/47128581368
 
 ## Lab 5: reports and separation of duties
 
-- `grc-reporter` cannot write to the evidence store: [`02-reporter-write-denied.txt`](02-reporter-write-denied.txt)
+- `grc-reporter` cannot write to the evidence store: [`02-reporter-write-denied.txt`](02-reporter-write-denied.txt). The transcript shows the token belongs to `grc-reporter` before the write is refused.
 - SSP validated against the NIST OSCAL 1.1.2 SSP schema with `labs/05-reports/validate_ssp.py`: `VALID`
 
 ## Lab 6: enforcement
 
 - Preventive gate denies a loose bucket and a service account key (CHK-STG-01, CHK-STG-02, CHK-IAM-02): [`03-gate-failed.txt`](03-gate-failed.txt)
-- Remediator raised from `report_only` to `approve` through a reviewed pull request: https://github.com/joseruiz1571/cgegcp/pull/2
+- Remediator raised from `report_only` to `approve` through a pull request with the gate green: https://github.com/joseruiz1571/cgegcp/pull/2. This is a one-person project, so the pull request was self-merged with no second reviewer.

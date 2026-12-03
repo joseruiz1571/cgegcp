@@ -1,4 +1,14 @@
-$ curl -X PATCH (as grc-reporter) .../documents/assessments/sod-test
+# Separation of duties: grc-reporter cannot write to the evidence store.
+# Captured 2026-12-03T16:16:03Z. The access token is held in $RT and never printed.
+
+$ RT=$(gcloud auth print-access-token --impersonate-service-account=grc-reporter@cge-gcp-lab-jrv.iam.gserviceaccount.com)
+
+$ curl -s "https://oauth2.googleapis.com/tokeninfo" -d "access_token=$RT"   # who is this token?
+  "azp": "114947867736905022810",
+  "email": "grc-reporter@cge-gcp-lab-jrv.iam.gserviceaccount.com",
+  "email_verified": "true",
+
+$ curl -s -X PATCH -H "Authorization: Bearer $RT" -H "Content-Type: application/json" "https://firestore.googleapis.com/v1/projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/sod-test" -d '{"fields":{"status":{"stringValue":"pass"}}}'
 {
   "error": {
     "code": 403,
@@ -6,3 +16,4 @@ $ curl -X PATCH (as grc-reporter) .../documents/assessments/sod-test
     "status": "PERMISSION_DENIED"
   }
 }
+
