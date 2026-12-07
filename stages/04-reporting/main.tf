@@ -43,6 +43,7 @@ resource "google_storage_bucket_iam_member" "reporter_writes_reports" {
 }
 
 resource "google_cloudfunctions2_function" "reporter" {
+  #checkov:skip=CKV_GCP_124:Ingress is ALLOW_ALL and access is limited by IAM. Only grc-scheduler holds run.invoker on this service, so a request without its token is refused. Internal-only ingress is untested here. See Scanner findings in docs/CONTROLS.md.
   name     = "grc-reporter"
   location = var.region
 
