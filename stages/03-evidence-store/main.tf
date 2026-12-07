@@ -32,7 +32,7 @@ resource "google_firestore_database" "evidence" {
 # ---- Reports bucket: retention policy, then the lock (AU-9, AU-11) ----------
 resource "google_storage_bucket" "reports" {
   #checkov:skip=CKV_GCP_62:Legacy usage logs are not used. Data Access audit logs for Cloud Storage are on (stage 02, CHK-LOG-01) and public access prevention is enforced, so there is no anonymous access left for usage logs to record. See Scanner findings in docs/CONTROLS.md.
-  #checkov:skip=CKV_GCP_78:Versioning is off. Each report is a new object with a timestamped name, pipeline identities can only create objects here, and the locked retention policy refuses a delete or replace for the first day. See Scanner findings in docs/CONTROLS.md.
+  #checkov:skip=CKV_GCP_78:Versioning is off. Each report is a new object with a timestamped name, the reporter and narrator can only create objects here, the locked retention policy refuses any delete or replace for the first day, and soft delete keeps a deleted object recoverable for 7 days. See Scanner findings in docs/CONTROLS.md.
   name     = "${var.project_id}-reports"
   location = var.region
 
@@ -101,7 +101,7 @@ resource "google_project_iam_member" "collector" {
 
 # ---- The collector ----------------------------------------------------------
 resource "google_cloudfunctions2_function" "collector" {
-  #checkov:skip=CKV_GCP_124:Ingress is ALLOW_ALL and access is limited by IAM. Only grc-scheduler holds run.invoker on this service, so a request without its token is refused. Internal-only ingress is untested here. See Scanner findings in docs/CONTROLS.md.
+  #checkov:skip=CKV_GCP_124:Ingress is ALLOW_ALL and access is limited by IAM. The only run.invoker grant on this service is grc-scheduler, and the project owner can also call it through roles/owner. Every other caller is refused. Internal-only ingress is untested here. See Scanner findings in docs/CONTROLS.md.
   name     = "grc-collector"
   location = var.region
 

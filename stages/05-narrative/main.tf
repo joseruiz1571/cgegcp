@@ -53,7 +53,7 @@ resource "google_storage_bucket_iam_member" "narrator_writes_digest" {
 }
 
 resource "google_cloudfunctions2_function" "narrator" {
-  #checkov:skip=CKV_GCP_124:Ingress is ALLOW_ALL and access is limited by IAM. Only grc-scheduler holds run.invoker on this service, so a request without its token is refused. Internal-only ingress is untested here. See Scanner findings in docs/CONTROLS.md.
+  #checkov:skip=CKV_GCP_124:Ingress is ALLOW_ALL and access is limited by IAM. The only run.invoker grant on this service is grc-scheduler, and the project owner can also call it through roles/owner. Every other caller is refused. Internal-only ingress is untested here. See Scanner findings in docs/CONTROLS.md.
   name     = "grc-narrator"
   location = var.region
 
