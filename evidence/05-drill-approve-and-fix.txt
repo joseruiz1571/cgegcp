@@ -1,0 +1,333 @@
+# A public bucket caught on schedule, approved by a person, fixed by the remediator,
+# and gone from the next POA&M. For rubric dimension 4: remediation behind a human approval.
+# Captured 2026-12-07T09:22:16Z. The access token is held in $T and never printed.
+# The owner's account email is replaced with [REDACTED-EMAIL]. Nothing else is changed.
+# Firestore returns a document's fields in no fixed order, so a re-run of sections 3 and 6
+# shows the same fields in a different order.
+#
+# The bucket: cge-gcp-lab-jrv-drill-1204, created and made public on purpose as a detection drill
+# (label purpose=detection-drill; audit log: allUsers added to roles/storage.objectViewer at
+# 2026-12-03T17:08:05Z). It holds no objects.
+#
+# Daily schedule, UTC: collector 06:00, remediator 06:30, POA&M report 07:00.
+# The remediator runs in "approve" mode (stages/06-enforcement/terraform.tfvars).
+
+## 1. Caught, and listed open in three daily POA&Ms: the drill bucket's lines
+
+$ gcloud storage cat gs://cge-gcp-lab-jrv-reports/poam/2026-12-04T070007Z-poam.csv | grep drill-1204
+CHK-STG-01_728a94392e09e7e3,CHK-STG-01,No Cloud Storage bucket is publicly accessible,cge-gcp-lab-jrv-drill-1204,high,PR.AA-05;PR.DS-01,AC-3;AC-6;SC-7,2026-12-04T06:00:06.978420+00:00,0,2026-12-04T06:00:06.978420+00:00,8b4c67b9-0b8d-4093-8f5f-50b04b5159ad,open,,
+CHK-STG-03_728a94392e09e7e3,CHK-STG-03,Public access prevention is enforced on every bucket,cge-gcp-lab-jrv-drill-1204,medium,PR.PS-01;PR.AA-05,CM-6;AC-3,2026-12-04T06:00:06.978420+00:00,0,2026-12-04T06:00:06.978420+00:00,8b4c67b9-0b8d-4093-8f5f-50b04b5159ad,open,,
+
+$ gcloud storage cat gs://cge-gcp-lab-jrv-reports/poam/2026-12-05T070012Z-poam.csv | grep drill-1204
+CHK-STG-01_728a94392e09e7e3,CHK-STG-01,No Cloud Storage bucket is publicly accessible,cge-gcp-lab-jrv-drill-1204,high,PR.AA-05;PR.DS-01,AC-3;AC-6;SC-7,2026-12-04T06:00:06.978420+00:00,1,2026-12-05T06:00:06.640765+00:00,11a97330-ce25-4f06-b0fc-3bd081cf7157,open,,
+CHK-STG-03_728a94392e09e7e3,CHK-STG-03,Public access prevention is enforced on every bucket,cge-gcp-lab-jrv-drill-1204,medium,PR.PS-01;PR.AA-05,CM-6;AC-3,2026-12-04T06:00:06.978420+00:00,1,2026-12-05T06:00:06.640765+00:00,11a97330-ce25-4f06-b0fc-3bd081cf7157,open,,
+
+$ gcloud storage cat gs://cge-gcp-lab-jrv-reports/poam/2026-12-06T070007Z-poam.csv | grep drill-1204
+CHK-STG-01_728a94392e09e7e3,CHK-STG-01,No Cloud Storage bucket is publicly accessible,cge-gcp-lab-jrv-drill-1204,high,PR.AA-05;PR.DS-01,AC-3;AC-6;SC-7,2026-12-04T06:00:06.978420+00:00,2,2026-12-06T06:00:07.266412+00:00,8e3f060e-19bc-43c9-b816-2c987144d88b,open,,
+CHK-STG-03_728a94392e09e7e3,CHK-STG-03,Public access prevention is enforced on every bucket,cge-gcp-lab-jrv-drill-1204,medium,PR.PS-01;PR.AA-05,CM-6;AC-3,2026-12-04T06:00:06.978420+00:00,2,2026-12-06T06:00:07.266412+00:00,8e3f060e-19bc-43c9-b816-2c987144d88b,open,,
+
+# first_detected is the 2026-12-04 06:00 collection and stays fixed. days_open counts 0, 1, 2.
+# disposition is "open" on all three days: nobody had accepted this finding.
+
+## 2. The remediator asked for approval and did not act: its own log lines
+
+$ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="grc-remediator" AND jsonPayload.component="grc-remediator" AND timestamp>="2026-12-04T06:25:00Z" AND timestamp<="2026-12-07T06:40:00Z"' --format='value(timestamp,jsonPayload.message,jsonPayload.bucket,jsonPayload.mode,jsonPayload.removed,jsonPayload.approved_by)'
+2026-12-06T06:30:05.722167Z	fixed	cge-gcp-lab-jrv-drill-1204	approve	{'member': 'allUsers', 'role': 'roles/storage.objectViewer'}	[REDACTED-EMAIL]
+2026-12-05T06:30:04.732345Z	approval requested	cge-gcp-lab-jrv-drill-1204	approve		
+2026-12-04T06:30:05.018582Z	approval requested	cge-gcp-lab-jrv-drill-1204	approve		
+
+# Newest first. On 2026-12-04 and 2026-12-05 it recorded "approval requested". Section 4 shows
+# no change to the bucket on those days.
+# On 2026-12-06, after the approval in section 3, it recorded "fixed".
+
+## 3. The approval and the fix, in the remediation record (Firestore, collection "remediations")
+
+$ T=$(gcloud auth print-access-token)
+$ curl -s -H "Authorization: Bearer $T" "https://firestore.googleapis.com/v1/projects/cge-gcp-lab-jrv/databases/(default)/documents/remediations/CHK-STG-01_728a94392e09e7e3?mask.fieldPaths=bucket&mask.fieldPaths=check_id&mask.fieldPaths=mode&mask.fieldPaths=status&mask.fieldPaths=action&mask.fieldPaths=approved_by&mask.fieldPaths=approved_at&mask.fieldPaths=fixed_at&mask.fieldPaths=removed"
+{
+  "name": "projects/cge-gcp-lab-jrv/databases/(default)/documents/remediations/CHK-STG-01_728a94392e09e7e3",
+  "fields": {
+    "status": {
+      "stringValue": "fixed"
+    },
+    "approved_by": {
+      "stringValue": "[REDACTED-EMAIL]"
+    },
+    "bucket": {
+      "stringValue": "cge-gcp-lab-jrv-drill-1204"
+    },
+    "check_id": {
+      "stringValue": "CHK-STG-01"
+    },
+    "fixed_at": {
+      "timestampValue": "2026-12-06T06:30:04.690808Z"
+    },
+    "action": {
+      "stringValue": "remove allUsers/allAuthenticatedUsers bindings; enforce public access prevention"
+    },
+    "removed": {
+      "arrayValue": {
+        "values": [
+          {
+            "mapValue": {
+              "fields": {
+                "role": {
+                  "stringValue": "roles/storage.objectViewer"
+                },
+                "member": {
+                  "stringValue": "allUsers"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "mode": {
+      "stringValue": "approve"
+    },
+    "approved_at": {
+      "timestampValue": "2026-12-06T03:26:06.538447Z"
+    }
+  },
+  "createTime": "2026-12-04T06:30:05.012703Z",
+  "updateTime": "2026-12-06T06:30:05.716644Z"
+}
+
+# createTime 2026-12-04T06:30:05Z is the first approval request.
+# approved_at 2026-12-06T03:26:06Z is when labs/06-loop/approve.py was run for this bucket.
+# fixed_at is the next scheduled remediator run, about three hours later.
+
+## 4. Every Admin Activity audit log entry on the bucket, from its creation to this capture
+
+$ gcloud logging read 'resource.type="gcs_bucket" AND resource.labels.bucket_name="cge-gcp-lab-jrv-drill-1204" AND logName:"cloudaudit.googleapis.com%2Factivity" AND timestamp>="2026-12-03T17:00:00Z"' --format='yaml(timestamp,protoPayload.methodName,protoPayload.authenticationInfo.principalEmail,protoPayload.resourceName,protoPayload.serviceData.policyDelta,protoPayload.authorizationInfo)'
+---
+protoPayload:
+  authenticationInfo:
+    principalEmail: grc-remediator@cge-gcp-lab-jrv.iam.gserviceaccount.com
+  authorizationInfo:
+  - granted: true
+    permission: storage.buckets.update
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  - granted: true
+    permission: storage.buckets.setIamPolicy
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  methodName: storage.buckets.update
+  resourceName: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+timestamp: '2026-12-06T06:30:05.588765385Z'
+---
+protoPayload:
+  authenticationInfo:
+    principalEmail: grc-remediator@cge-gcp-lab-jrv.iam.gserviceaccount.com
+  authorizationInfo:
+  - granted: true
+    permission: storage.buckets.setIamPolicy
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  methodName: storage.setIamPermissions
+  resourceName: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+  serviceData:
+    policyDelta:
+      bindingDeltas:
+      - action: REMOVE
+        member: allUsers
+        role: roles/storage.objectViewer
+timestamp: '2026-12-06T06:30:05.231690133Z'
+---
+protoPayload:
+  authenticationInfo:
+    principalEmail: [REDACTED-EMAIL]
+  authorizationInfo:
+  - granted: true
+    permission: storage.buckets.setIamPolicy
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  methodName: storage.setIamPermissions
+  resourceName: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+  serviceData:
+    policyDelta:
+      bindingDeltas:
+      - action: ADD
+        member: allUsers
+        role: roles/storage.objectViewer
+timestamp: '2026-12-03T17:08:05.016830584Z'
+---
+protoPayload:
+  authenticationInfo:
+    principalEmail: [REDACTED-EMAIL]
+  authorizationInfo:
+  - granted: true
+    permission: storage.buckets.update
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  methodName: storage.buckets.update
+  resourceName: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+timestamp: '2026-12-03T17:08:03.876019482Z'
+---
+protoPayload:
+  authenticationInfo:
+    principalEmail: [REDACTED-EMAIL]
+  authorizationInfo:
+  - granted: true
+    permission: storage.buckets.create
+    resource: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+    resourceAttributes: {}
+  methodName: storage.buckets.create
+  resourceName: projects/_/buckets/cge-gcp-lab-jrv-drill-1204
+  serviceData:
+    policyDelta:
+      bindingDeltas:
+      - action: ADD
+        member: projectEditor:cge-gcp-lab-jrv
+        role: roles/storage.legacyBucketOwner
+      - action: ADD
+        member: projectOwner:cge-gcp-lab-jrv
+        role: roles/storage.legacyBucketOwner
+      - action: ADD
+        member: projectViewer:cge-gcp-lab-jrv
+        role: roles/storage.legacyBucketReader
+      - action: ADD
+        member: projectEditor:cge-gcp-lab-jrv
+        role: roles/storage.legacyObjectOwner
+      - action: ADD
+        member: projectOwner:cge-gcp-lab-jrv
+        role: roles/storage.legacyObjectOwner
+      - action: ADD
+        member: projectViewer:cge-gcp-lab-jrv
+        role: roles/storage.legacyObjectReader
+timestamp: '2026-12-03T17:08:02.097848742Z'
+
+# Newest first. Five entries and no others. The three on 2026-12-03 are the bucket being
+# created and made public by the owner account. The two on 2026-12-06 are the fix, in the same
+# second, by grc-remediator: storage.setIamPermissions removed allUsers from
+# roles/storage.objectViewer, and storage.buckets.update is the call that set public access
+# prevention to enforced (the log entry does not print the changed field; section 5 shows it).
+# Nothing touched the bucket's settings between the grant and the fix.
+
+## 5. The bucket afterwards
+
+$ gcloud storage buckets describe gs://cge-gcp-lab-jrv-drill-1204 --format='yaml(name,public_access_prevention,uniform_bucket_level_access,update_time,labels)'
+labels:
+  purpose: detection-drill
+name: cge-gcp-lab-jrv-drill-1204
+public_access_prevention: enforced
+uniform_bucket_level_access: true
+update_time: 2026-12-06T06:30:05+0000
+
+$ gcloud storage buckets get-iam-policy gs://cge-gcp-lab-jrv-drill-1204 --format='value(bindings[].members)' | tr ';' '\n' | grep -c -E 'allUsers|allAuthenticatedUsers'
+0
+
+## 6. The next collection passes both checks
+
+$ curl -s -H "Authorization: Bearer $T" "https://firestore.googleapis.com/v1/projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-01_728a94392e09e7e3?mask.fieldPaths=check_id&mask.fieldPaths=resource&mask.fieldPaths=status&mask.fieldPaths=evidence&mask.fieldPaths=run_id&mask.fieldPaths=collected_at"
+{
+  "name": "projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-01_728a94392e09e7e3",
+  "fields": {
+    "status": {
+      "stringValue": "pass"
+    },
+    "evidence": {
+      "mapValue": {
+        "fields": {
+          "public_bindings": {
+            "arrayValue": {}
+          }
+        }
+      }
+    },
+    "check_id": {
+      "stringValue": "CHK-STG-01"
+    },
+    "collected_at": {
+      "timestampValue": "2026-12-07T06:00:58.084425Z"
+    },
+    "resource": {
+      "stringValue": "cge-gcp-lab-jrv-drill-1204"
+    },
+    "run_id": {
+      "stringValue": "ad2aa4ad-6cc7-4560-a6d2-74984e86fbc0"
+    }
+  },
+  "createTime": "2026-12-04T06:00:08.552501Z",
+  "updateTime": "2026-12-07T06:00:59.061863Z"
+}
+
+$ curl -s -H "Authorization: Bearer $T" "https://firestore.googleapis.com/v1/projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-03_728a94392e09e7e3?mask.fieldPaths=check_id&mask.fieldPaths=resource&mask.fieldPaths=status&mask.fieldPaths=evidence&mask.fieldPaths=run_id&mask.fieldPaths=collected_at"
+{
+  "name": "projects/cge-gcp-lab-jrv/databases/(default)/documents/assessments/CHK-STG-03_728a94392e09e7e3",
+  "fields": {
+    "resource": {
+      "stringValue": "cge-gcp-lab-jrv-drill-1204"
+    },
+    "collected_at": {
+      "timestampValue": "2026-12-07T06:00:58.084425Z"
+    },
+    "run_id": {
+      "stringValue": "ad2aa4ad-6cc7-4560-a6d2-74984e86fbc0"
+    },
+    "evidence": {
+      "mapValue": {
+        "fields": {
+          "publicAccessPrevention": {
+            "stringValue": "enforced"
+          }
+        }
+      }
+    },
+    "check_id": {
+      "stringValue": "CHK-STG-03"
+    },
+    "status": {
+      "stringValue": "pass"
+    }
+  },
+  "createTime": "2026-12-04T06:00:08.552501Z",
+  "updateTime": "2026-12-07T06:00:59.061863Z"
+}
+
+## 7. The next POA&M no longer lists the bucket
+
+$ gcloud storage cat gs://cge-gcp-lab-jrv-reports/poam/2026-12-07T070037Z-poam.csv | cut -c1-330
+poam_id,check_id,weakness,resource,severity,csf,sp800_53,first_detected,days_open,last_collected,run_id,disposition,exception_expires,exception_reason
+CHK-STG-03_9967e7b8386f5d92,CHK-STG-03,Public access prevention is enforced on every bucket,gcf-v2-sources-451218791865-us-central1,medium,PR.PS-01;PR.AA-05,CM-6;AC-3,2026-12-03T16:26:02.279193+00:00,3,2026-12-07T06:00:58.084425+00:00,ad2aa4ad-6cc7-4560-a6d2-74984e86fbc0,accepted,2027-01-02,"Google creates this bucket to hold Cl
+
+# The whole report: a header and one line. Lines are cut at 330 characters here because the
+# exception_reason field is long. The one line left is the accepted exception on the bucket
+# Google manages for function source (pull request 6), which is still a "fail" with a decision
+# beside it. Its run_id matches the collection in section 6.
+
+## 8. No scheduler job was forced by hand after 2026-12-03
+
+$ gcloud logging read 'protoPayload.serviceName="cloudscheduler.googleapis.com" AND protoPayload.methodName:"RunJob" AND timestamp>="2026-12-03T00:00:00Z"' --format='value(timestamp,protoPayload.resourceName)' | head -3
+2026-12-03T16:26:23.471349612Z	projects/cge-gcp-lab-jrv/locations/us-central1/jobs/grc-report-poam
+2026-12-03T16:26:22.954946521Z	projects/cge-gcp-lab-jrv/locations/us-central1/jobs/grc-report-poam
+2026-12-03T16:26:01.584106521Z	projects/cge-gcp-lab-jrv/locations/us-central1/jobs/grc-collect-daily
+
+# Newest first, top three lines. RunJob is the call that forces a job outside its schedule.
+# The last one is 2026-12-03T16:26Z, while the pipeline was being built. No job has been
+# forced since.
+
+## What this shows, and what it does not
+
+# Shows: the schedule caught a public bucket, the remediator waited two runs without acting,
+# a person approved, the next scheduled run fixed it as grc-remediator, and the following
+# collection and report agree it is fixed. The collections, remediator runs and reports in
+# sections 1, 2, 4, 6 and 7 carry their scheduled times and section 8 shows none was forced;
+# the approval in section 3 is the one step done by hand.
+#
+# Timing: the 2026-12-06 POA&M was written 30 minutes after the fix and still lists the bucket.
+# That is expected. The 07:00 report reads the 06:00 collection, and the fix landed at 06:30.
+# The first collection after the fix is 2026-12-07 06:00.
+#
+# fixed_at (06:30:04.69) is earlier than the audit log entries (06:30:05.23 and 06:30:05.59)
+# because the remediator takes one timestamp at the start of its run (functions/remediator/main.py).
+#
+# Does not show: that the approver is a verified person. approved_by is whatever account the
+# local gcloud setting named when approve.py ran, and nothing checks it against an audit log
+# (Known limits, docs/CONTROLS.md). Which credential wrote the record is not logged. In a
+# one-person project the approver is also the person who made the bucket public.
+#
+# The drill bucket still existed when this was captured (section 5), so the one-line POA&M in
+# section 7 is not explained by a missing bucket.
