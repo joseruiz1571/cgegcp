@@ -103,7 +103,7 @@ Times are UTC.
 | `grc-report-poam` | 07:00 daily | Writes the open findings to the locked bucket |
 | `grc-report-sar`, `grc-report-ssp` | Mondays | Assessment report and OSCAL SSP |
 | `grc-digest-weekly` | Mondays 09:00 | Optional Gemini digest |
-| `drift` workflow | 10:00 daily | Plans every stage and reports a difference in an issue |
+| `drift` workflow | Scheduled for 10:00 daily. GitHub started it between 18:36 and 18:50 on 2026-12-04 to 2026-12-06 | Plans every stage and reports a difference in an issue |
 | `gate` workflow | Every pull request | Plans every stage and tests the plan against `policy/*.rego` |
 
 To check a single check from a laptop without writing anything:
@@ -124,7 +124,7 @@ The proofs the rubric asks for, with what each one shows, are listed in [`eviden
 
 - **Independent review.** I write the change, accept the exception and merge the pull request. The record shows who and when.
 - **That the evidence store was never edited.** Two service accounts can rewrite it and those writes are not logged. The reports in the locked bucket are the durable record.
-- **A long run history.** Every run up to 2026-12-03 was started by hand while building. Scheduled runs are due to begin 2026-12-04.
+- **A long run history.** Every run up to 2026-12-03 was started by hand while building. Scheduled runs began 2026-12-04, so the scheduled history is only as long as the days since then.
 
 The full list is under Known limits in [`docs/CONTROLS.md`](docs/CONTROLS.md).
 

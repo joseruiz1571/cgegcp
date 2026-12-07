@@ -39,25 +39,40 @@ The POA&M carries `disposition`, `exception_expires` and `exception_reason` for 
 
 ## Gate rules (preventive, every pull request)
 
-| Rule | File | Blocks | Maps to |
-|---|---|---|---|
-| Basic roles | `policy/iam.rego` | A project, bucket or service account `_iam_member` or `_iam_binding` resource granting `roles/owner`, `roles/editor` or `roles/viewer` | `CHK-IAM-01` · AC-6 |
-| Service account keys | `policy/iam.rego` | Any `google_service_account_key` | `CHK-IAM-02` · IA-5 |
-| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; a `google_storage_bucket_iam_member` naming `allUsers` or `allAuthenticatedUsers` | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
-| Dedicated remediator | `policy/remediation.rego` | `grc-remediator` running as any identity but its own | AC-5, AC-6 |
+| Rule | File | Blocks | CSF 2.0 | Maps to |
+|---|---|---|---|---|
+| Basic roles | `policy/iam.rego` | A project, bucket or service account `_iam_member` or `_iam_binding` resource granting `roles/owner`, `roles/editor` or `roles/viewer` | PR.AA-05 | `CHK-IAM-01` · AC-6 |
+| Service account keys | `policy/iam.rego` | Any `google_service_account_key` | PR.AA-01 | `CHK-IAM-02` · IA-5 |
+| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; a `google_storage_bucket_iam_member` naming `allUsers` or `allAuthenticatedUsers` | PR.AA-05, PR.DS-01, PR.PS-01 | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
+| Dedicated remediator | `policy/remediation.rego` | `grc-remediator` running as any identity but its own | PR.AA-05 | AC-5, AC-6 |
 
 ## Design controls
 
-| Design choice | Where | 800-53 |
+| Design choice | Where | CSF 2.0 | 800-53 |
+|---|---|---|---|
+| Six identities, created with zero permissions; each stage grants its own | Stage 0, each stage | PR.AA-05 | AC-6 |
+| Collector writes facts, reporter writes reports, neither can do the other's job | Stages 3, 4 | PR.AA-05 | AC-5 |
+| Reports bucket: retention policy locked (WORM); reporter can only create objects | Stage 3, 4 | PR.DS-01, PR.PS-04 | AU-9, AU-11 |
+| Audit logs kept 365 days in `grc-audit-logs` (the `_Default` bucket keeps 30) | Stage 2 | PR.PS-04 | AU-11 |
+| Every collector run stamps `run_id` and `collected_at`; document IDs are check + resource | Stage 3 | PR.PS-04, DE.CM-09 | AU-3, CA-7 |
+| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green, which a ruleset on `main` has required since 2026-12-03. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | ID.RA-07, PR.PS-01 | CM-3 |
+| CI holds read-only project roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | PR.AA-01, PR.AA-05 | IA-5, AC-6 |
+| A ruleset on `main` requires a pull request and all eight checks (seven gate jobs, one self-check), with no bypass | GitHub ruleset `main requires the gate` | ID.RA-07, PR.PS-01 | CM-3 |
+
+The CSF 2.0 column in the gate rules and design controls tables pairs each row's 800-53 controls with a subcategory that NIST's CSF 2.0 informative references list for that control. The source is the CSF 2.0 Reference Tool export with its SP 800-53 Rev 5.1.1 references, downloaded from csrc.nist.gov on 2026-12-07. One pairing is a judgment and not NIST's: the locked reports bucket is mapped to PR.DS-01 (data-at-rest) because the reports are stored objects, while NIST lists AU-9 only under PR.DS-10 (data-in-use). The AU-11 half of that row is NIST's own pairing with PR.PS-04.
+
+## Scanner findings left open
+
+`checkov -d stages --framework terraform` reports nine findings under four rules. Each is skipped in the Terraform with a one-line reason, and the fuller reasons are here. The vendor's rule pages rate all four rules LOW (read 2026-12-07). None is fixed: each fix changes a deployed resource, and none has been tested in this project.
+
+A scan of the whole repository (`checkov -d .`) also fails eight checks in `policy/tests/bad/main.tf`. That file is the deliberately bad plan the gate is tested against (a public bucket and a basic role), so it is meant to fail. It is never applied. `.checkov.yaml` leaves `policy/tests` out of a whole-repository scan for that reason.
+
+| Rule | Where | Why it is left |
 |---|---|---|
-| Six identities, created with zero permissions; each stage grants its own | Stage 0, each stage | AC-6 |
-| Collector writes facts, reporter writes reports, neither can do the other's job | Stages 3, 4 | AC-5 |
-| Reports bucket: retention policy locked (WORM); reporter can only create objects | Stage 3, 4 | AU-9, AU-11 |
-| Audit logs kept 365 days in `grc-audit-logs` (the `_Default` bucket keeps 30) | Stage 2 | AU-11 |
-| Every collector run stamps `run_id` and `collected_at`; document IDs are check + resource | Stage 3 | AU-3, CA-7 |
-| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green, which a ruleset on `main` has required since 2026-12-03. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | CM-3 |
-| CI holds read-only project roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | IA-5, AC-6 |
-| A ruleset on `main` requires a pull request and all eight checks (seven gate jobs, one self-check), with no bypass | GitHub ruleset `main requires the gate` | CM-3 |
+| `CKV_GCP_124`, function ingress | All four functions | Ingress is `ALLOW_ALL`. Access is limited one layer up: the only `run.invoker` grant on each service is `grc-scheduler`, and the project owner can also call it through `roles/owner`. Every other caller is refused. Google's ingress documentation (read 2026-12-07) lists Cloud Scheduler in the same project among the callers an internal-only service accepts at its run.app URL, which is the URL these jobs call. The tighter setting looks possible. It has not been tried here. |
+| `CKV_GCP_62`, bucket access logs | Reports bucket, function source bucket | The rule wants legacy usage logs. Data Access audit logs for Cloud Storage are on instead (Stage 2, `CHK-LOG-01`), which Google's documentation recommends in most cases. Audit logs do not record anonymous access. Public access prevention is enforced on both buckets, so there is none to record. |
+| `CKV_GCP_78`, object versioning | Reports bucket, function source bucket | Reports are new objects with timestamped names. The reporter and narrator can only create objects in the reports bucket. The retention lock refuses any delete or replace for the first day, and soft delete keeps a deleted object recoverable for 7 days. After the first day, `grc-builder` or the project owner could delete a report (Known limits, below). Function zips are named by content hash. Versioning would add recovery from an overwrite, and from a delete after soft delete's 7 days. It is not on. |
+| `CKV_GCP_49`, a role that can act as service accounts | `grc-builder` | checkov flags `roles/cloudbuild.builds.builder` by name, in its list of roles that can act as or manage service accounts. `gcloud iam roles describe` shows the role holds no `iam.*` permission, so it cannot act as another service account or mint its tokens. Its real reach is Cloud Storage: it can create, update and delete objects in every bucket in the project (Known limits, below). The function builds run as this dedicated identity with that role. |
 
 ## Blast radius
 
@@ -75,8 +90,8 @@ These were found by an outside review of this repo on 2026-12-03. Each is marked
 - **The gate rules cover fewer resource types than their names suggest** (read: `policy/iam.rego`, `policy/storage.rego`). A basic role inside a `google_project_iam_policy` document, and a public member inside a bucket `_iam_binding` or `_iam_policy`, are not matched. The basic-role and bucket rules also skip a resource whose planned actions include `delete`, which includes a replace.
 - **CI can write to the state bucket** (read: `ci-roles.txt`, `gate.yml`, `drift.yml`). Plans run with `-lock=false`, so the write half of `storage.objectUser` is unused and wider than CI needs.
 - **The remediator could widen its own access** (reported, not tried). `storage.buckets.setIamPolicy` would let it grant itself object roles on any bucket.
-- **The build identity reaches every bucket** (reported). `cloudbuild.builds.builder` is project-wide.
+- **The build identity reaches every bucket** (read: `gcloud iam roles describe roles/cloudbuild.builds.builder`, and the grant in `stages/03-evidence-store`). `cloudbuild.builds.builder` is project-wide and includes `storage.objects.create`, `storage.objects.update` and `storage.objects.delete`.
 - **The evidence store can be rewritten** (read: `stages/03-evidence-store`, `stages/06-enforcement`). The collector and the remediator both hold `datastore.user` on the whole database, Firestore writes are not audit logged, and each run overwrites the last result. History lives in the report objects in the locked bucket and in logs.
-- **The retention lock protects each report for one day** (read: `gcloud storage buckets describe` shows a locked retention period of 86,400 seconds). The lock can never be shortened or removed, and no pipeline identity can delete or replace a report at any age. After a report's first 24 hours, an account with delete permission on the bucket, such as the project owner, could remove it.
+- **The retention lock protects each report for one day** (read: `gcloud storage buckets describe` shows a locked retention period of 86,400 seconds). The lock can never be shortened or removed, and nobody can delete or replace a report in its first 24 hours. After that, an account with delete permission on the bucket could remove it: the project owner, or `grc-builder` through its project-wide build role. The reporter and narrator can only create objects. Soft delete keeps a deleted object recoverable for 7 days.
 - **An approval is a typed name** (read: `labs/06-loop/approve.py`). `approved_by` comes from the local gcloud account setting, and nothing checks it against an audit log.
 - **Nobody independent reviews anything.** One person writes, accepts exceptions and merges.
