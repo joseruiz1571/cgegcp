@@ -39,25 +39,38 @@ The POA&M carries `disposition`, `exception_expires` and `exception_reason` for 
 
 ## Gate rules (preventive, every pull request)
 
-| Rule | File | Blocks | Maps to |
-|---|---|---|---|
-| Basic roles | `policy/iam.rego` | A project, bucket or service account `_iam_member` or `_iam_binding` resource granting `roles/owner`, `roles/editor` or `roles/viewer` | `CHK-IAM-01` · AC-6 |
-| Service account keys | `policy/iam.rego` | Any `google_service_account_key` | `CHK-IAM-02` · IA-5 |
-| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; a `google_storage_bucket_iam_member` naming `allUsers` or `allAuthenticatedUsers` | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
-| Dedicated remediator | `policy/remediation.rego` | `grc-remediator` running as any identity but its own | AC-5, AC-6 |
+| Rule | File | Blocks | CSF 2.0 | Maps to |
+|---|---|---|---|---|
+| Basic roles | `policy/iam.rego` | A project, bucket or service account `_iam_member` or `_iam_binding` resource granting `roles/owner`, `roles/editor` or `roles/viewer` | PR.AA-05 | `CHK-IAM-01` · AC-6 |
+| Service account keys | `policy/iam.rego` | Any `google_service_account_key` | PR.AA-01 | `CHK-IAM-02` · IA-5 |
+| Bucket guardrails | `policy/storage.rego` | Buckets without `public_access_prevention = "enforced"` or `uniform_bucket_level_access = true`; a `google_storage_bucket_iam_member` naming `allUsers` or `allAuthenticatedUsers` | PR.AA-05, PR.DS-01, PR.PS-01 | `CHK-STG-01/02/03` · AC-3, SC-7, CM-6 |
+| Dedicated remediator | `policy/remediation.rego` | `grc-remediator` running as any identity but its own | PR.AA-05 | AC-5, AC-6 |
 
 ## Design controls
 
-| Design choice | Where | 800-53 |
+| Design choice | Where | CSF 2.0 | 800-53 |
+|---|---|---|---|
+| Six identities, created with zero permissions; each stage grants its own | Stage 0, each stage | PR.AA-05 | AC-6 |
+| Collector writes facts, reporter writes reports, neither can do the other's job | Stages 3, 4 | PR.AA-05 | AC-5 |
+| Reports bucket: retention policy locked (WORM); reporter can only create objects | Stage 3, 4 | PR.DS-01, PR.PS-04 | AU-9, AU-11 |
+| Audit logs kept 365 days in `grc-audit-logs` (the `_Default` bucket keeps 30) | Stage 2 | PR.PS-04 | AU-11 |
+| Every collector run stamps `run_id` and `collected_at`; document IDs are check + resource | Stage 3 | PR.PS-04, DE.CM-09 | AU-3, CA-7 |
+| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green, which a ruleset on `main` has required since 2026-12-03. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | ID.RA-07, PR.PS-01 | CM-3 |
+| CI holds read-only project roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | PR.AA-01, PR.AA-05 | IA-5, AC-6 |
+| A ruleset on `main` requires a pull request and all eight checks (seven gate jobs, one self-check), with no bypass | GitHub ruleset `main requires the gate` | ID.RA-07, PR.PS-01 | CM-3 |
+
+The CSF 2.0 column in the gate rules and design controls tables pairs each row's 800-53 controls with a subcategory that NIST's CSF 2.0 informative references list for that control. The source is the CSF 2.0 Reference Tool export with its SP 800-53 Rev 5.1.1 references, downloaded from csrc.nist.gov on 2026-12-07. One pairing is a judgment and not NIST's: the locked reports bucket is mapped to PR.DS-01 (data-at-rest) because the reports are stored objects, while NIST lists AU-9 only under PR.DS-10 (data-in-use). The AU-11 half of that row is NIST's own pairing with PR.PS-04.
+
+## Scanner findings left open
+
+`checkov -d stages --framework terraform` reports nine findings under four rules. Each is skipped in the Terraform with a one-line reason, and the fuller reasons are here. The vendor's rule pages rate all four rules LOW (read 2026-12-07). None is fixed: each fix changes a deployed resource, and none has been tested in this project.
+
+| Rule | Where | Why it is left |
 |---|---|---|
-| Six identities, created with zero permissions; each stage grants its own | Stage 0, each stage | AC-6 |
-| Collector writes facts, reporter writes reports, neither can do the other's job | Stages 3, 4 | AC-5 |
-| Reports bucket: retention policy locked (WORM); reporter can only create objects | Stage 3, 4 | AU-9, AU-11 |
-| Audit logs kept 365 days in `grc-audit-logs` (the `_Default` bucket keeps 30) | Stage 2 | AU-11 |
-| Every collector run stamps `run_id` and `collected_at`; document IDs are check + resource | Stage 3 | AU-3, CA-7 |
-| Remediation mode is a Terraform variable: raising it takes a pull request with the gate green, which a ruleset on `main` has required since 2026-12-03. This is a one-person project, so that pull request is self-merged; there is no second reviewer | Stage 6 | CM-3 |
-| CI holds read-only project roles through Workload Identity Federation; no keys anywhere | `labs/03-foundation` | IA-5, AC-6 |
-| A ruleset on `main` requires a pull request and all eight checks (seven gate jobs, one self-check), with no bypass | GitHub ruleset `main requires the gate` | CM-3 |
+| `CKV_GCP_124`, function ingress | All four functions | Ingress is `ALLOW_ALL`. Access is limited one layer up: `run.invoker` on each service is held by `grc-scheduler` alone, so a request without its token is refused. Google's ingress documentation (read 2026-12-07) lists Cloud Scheduler in the same project among the callers an internal-only service accepts at its run.app URL, which is the URL these jobs call. The tighter setting looks possible. It has not been tried here. |
+| `CKV_GCP_62`, bucket access logs | Reports bucket, function source bucket | The rule wants legacy usage logs. Data Access audit logs for Cloud Storage are on instead (Stage 2, `CHK-LOG-01`), which Google's documentation recommends in most cases. Audit logs do not record anonymous access. Public access prevention is enforced on both buckets, so there is none to record. |
+| `CKV_GCP_78`, object versioning | Reports bucket, function source bucket | Reports are new objects with timestamped names, pipeline identities can only create them, and the retention lock refuses a delete or replace for the first day. Function zips are named by content hash. Versioning would add a way to recover from an owner's delete after that first day. It is not on. |
+| `CKV_GCP_49`, a role that can act as service accounts | `grc-builder` | checkov lists `roles/cloudbuild.builds.builder` among roles that can act as or manage service accounts. The function builds run as this dedicated identity with that role. It is project-wide (Known limits, below). |
 
 ## Blast radius
 
