@@ -9,6 +9,7 @@ variable "region" {
   default     = "us-central1"
 }
 
+# tflint-ignore: terraform_unused_declarations
 variable "state_bucket" {
   description = "Terraform state bucket (from bootstrap.sh)."
   type        = string

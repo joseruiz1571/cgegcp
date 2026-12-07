@@ -5,8 +5,6 @@
 # Identities: grc-collector reads Asset Inventory and writes Firestore, nothing else.
 # grc-builder builds the function. grc-scheduler can invoke this one function, nothing else.
 
-data "google_project" "this" {}
-
 data "google_service_account" "sa" {
   for_each   = toset(["grc-builder", "grc-collector", "grc-scheduler"])
   account_id = each.value
