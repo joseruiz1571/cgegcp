@@ -6,19 +6,30 @@ This is my capstone for **Certified GRC Engineer, GCP Specialty (CGE-GCP)** from
 
 The pipeline collects facts about a cloud project every day, stores them as evidence, and writes its reports from that evidence and nothing else.
 
+## The short version
+
+- Seven Terraform stages (0 to 6), each with its own state, build the pipeline in an empty project.
+- A collector runs six checks every morning and writes one result per check and resource to Firestore.
+- A reporter writes a POA&M every day, and an assessment report and an OSCAL 1.1.2 SSP every Monday, into a bucket with a locked retention policy.
+- A gate tests every pull request's Terraform plan against four policy rules. A ruleset on `main` requires the pull request and all eight checks.
+- A remediator fixes public buckets, but only after a person approves the fix.
+- In a drill, a bucket I made public on purpose was caught by the scheduled collection, held open in the POA&M until I approved the fix, fixed on the next scheduled run, and gone from the next day's POA&M. The full record is in [`evidence/05-drill-approve-and-fix.txt`](evidence/05-drill-approve-and-fix.txt).
+
 ## What is mine and what is the course's
 
-The seven stages (0 to 6), the five starter checks, the gate rules and the lab guides come from the course repo. I deployed them and did not write them.
+The seven stages (0 to 6), the five starter checks, the four gate rules, the lab guides and the diagrams come from the course repo. I deployed them and did not write them. The gate rules in `policy/` and the lab guides are unchanged.
 
 What I added:
 
 | Addition | Where | Why |
 |---|---|---|
-| `CHK-STG-03`: public access prevention is enforced on every bucket | `functions/collector/checks.py` | My discovery stage counted a bucket as missing a guardrail while my daily evidence said every bucket passed. No starter check read that setting. |
+| `CHK-STG-03`: public access prevention is enforced on every bucket | `functions/collector/checks.py`, `controls.json` | My discovery stage counted a bucket as missing a guardrail while my daily evidence said every bucket passed. No starter check read that setting. |
 | A dated exception register | `functions/collector/exceptions.json` | Some findings should not be fixed the same day. A decision to wait is recorded with a reason, a source, a name and an end date. The finding stays a `fail`. |
 | Three POA&M columns for that decision | `functions/reports/main.py` | So a report shows the decision beside the finding. |
+| Remediator raised to `approve` | `stages/06-enforcement/terraform.tfvars` | The course default is `report_only`. Raised through [pull request 2](https://github.com/joseruiz1571/cgegcp/pull/2) with the gate green. |
 | One open drift issue at a time | `.github/workflows/drift.yml` | The starter opened a new issue every night for the same drift. |
-| A ruleset on `main` | GitHub repository settings | The gate was advisory. Now a merge needs a pull request and all eight checks. |
+| A ruleset on `main` | GitHub repository settings | The gate was advisory. Now a merge needs a pull request and all eight checks, with no bypass. |
+| Scanner findings with reasons | `docs/CONTROLS.md`, `#checkov:skip` lines | checkov reports nine low-severity findings. Each is left open with a written reason, because each fix changes a deployed resource I have not tested. |
 | A known-limits list | `docs/CONTROLS.md` | An outside review found claims in the starter text that were wider than the code. |
 
 ## The pipeline
@@ -33,7 +44,7 @@ What I added:
 | 5 | `stages/05-narrative` | Optional weekly Gemini digest. Describes, never decides | `grc-narrator` |
 | 6 | `stages/06-enforcement` | Fixes public buckets on a ladder: report-only, approve, auto. Set to `approve` | `grc-remediator` |
 
-Each stage is its own Terraform root with its own state. The checks and their control mappings are in [`docs/CONTROLS.md`](docs/CONTROLS.md). Diagrams from the course are in [`docs/diagrams/`](docs/diagrams/README.md).
+The checks, gate rules and design choices, and their NIST CSF 2.0 and SP 800-53 Rev. 5 mappings, are in [`docs/CONTROLS.md`](docs/CONTROLS.md). That page also lists what each pipeline identity can reach. Diagrams from the course are in [`docs/diagrams/`](docs/diagrams/README.md).
 
 ## Deploy from an empty project
 
@@ -80,13 +91,13 @@ Eight steps happen outside Terraform. They are marked **(outside Terraform)**. T
 
 10. **(outside Terraform) Load the control mappings** into Firestore. Run this again whenever `controls.json` changes.
 
-   ```bash
-   .venv/bin/python labs/04-evidence/seed_frameworks.py YOUR_PROJECT_ID
-   ```
+    ```bash
+    .venv/bin/python labs/04-evidence/seed_frameworks.py YOUR_PROJECT_ID
+    ```
 
 11. **(outside Terraform) Deal with the first real finding.** On my project, Google had granted `roles/editor` to two default service accounts when the first function was built, and `CHK-IAM-01` failed until I removed those grants. The commands are in `labs/04-evidence/README.md`.
 
-12. **Stages 4 and 6.** Apply `04-reporting` and `06-enforcement`. Stage 5 is optional. Stage 6 starts in `report_only`; the mode is the one line in `stages/06-enforcement/terraform.tfvars`.
+12. **Stages 4 and 6.** Apply `04-reporting` and `06-enforcement`. Stage 5 is optional. Stage 6 starts in `report_only` on a new fork; the mode is the one line in `stages/06-enforcement/terraform.tfvars`.
 
 13. **(outside Terraform) Add the ruleset** on `main`: require a pull request and the eight checks (`plan-and-check` for each of the seven stages, and `self-check`).
 
@@ -103,28 +114,48 @@ Times are UTC.
 | `grc-report-poam` | 07:00 daily | Writes the open findings to the locked bucket |
 | `grc-report-sar`, `grc-report-ssp` | Mondays | Assessment report and OSCAL SSP |
 | `grc-digest-weekly` | Mondays 09:00 | Optional Gemini digest |
-| `drift` workflow | Scheduled for 10:00 daily. GitHub started it between 18:36 and 18:50 on 2026-12-04 to 2026-12-06 | Plans every stage and reports a difference in an issue |
+| `drift` workflow | Scheduled for 10:00 daily. GitHub has started it later, between 18:36 and 23:40 | Plans every stage and reports a difference in an issue |
 | `gate` workflow | Every pull request | Plans every stage and tests the plan against `policy/*.rego` |
 
-To check a single check from a laptop without writing anything:
+To run a single check from a laptop without writing anything:
 
 ```bash
 .venv/bin/python labs/02-toolkit/run_checks.py YOUR_PROJECT_ID CHK-STG-03
 ```
 
+## Run history
+
+Every run up to 2026-12-03 was started by hand while I built the pipeline. The schedule took over on 2026-12-04. As of 2026-12-08 the locked bucket holds:
+
+| Report | Scheduled runs | Hand runs |
+|---|---|---|
+| POA&M | 4 (2026-12-04 to 2026-12-07) | 2 (2026-12-03) |
+| SAR, SSP | 1 each (2026-12-07) | 1 each (2026-12-03) |
+| Gemini digest | 1 (2026-12-07) | 1 (2026-12-03) |
+
+The `drift` workflow ran on its schedule each day from 2026-12-04 to 2026-12-07 and found no drift.
+
 ## Accepting a finding for now
 
-Add an entry to `functions/collector/exceptions.json` in a pull request, merge it, and apply `stages/03-evidence-store`. The fields and the three rules are in [`docs/CONTROLS.md`](docs/CONTROLS.md). The first entry is [pull request 6](https://github.com/joseruiz1571/cgegcp/pull/6).
+Add an entry to `functions/collector/exceptions.json` in a pull request, merge it, and apply `stages/03-evidence-store`. The fields and the three rules are in [`docs/CONTROLS.md`](docs/CONTROLS.md). The first entry is [pull request 6](https://github.com/joseruiz1571/cgegcp/pull/6): `CHK-STG-03` on the bucket Google creates for Cloud Functions source, accepted until 2027-01-02.
 
 ## Evidence
 
-The proofs the rubric asks for, with what each one shows, are listed in [`evidence/README.md`](evidence/README.md).
+The proofs the rubric asks for, with what each one shows, are listed in [`evidence/README.md`](evidence/README.md):
+
+- A delete refused by the locked reports bucket.
+- `grc-reporter` refused a write to the evidence store.
+- The gate failing a closed test pull request ([pull request 3](https://github.com/joseruiz1571/cgegcp/pull/3)).
+- One POA&M line traced to its Firestore document and its asset record.
+- The approve-and-fix drill on the schedule.
 
 ## What this does not prove
 
 - **Independent review.** I write the change, accept the exception and merge the pull request. The record shows who and when.
+- **Long-term retention.** The retention lock is the course's lab setting: one day. No one can delete or replace a report in its first 24 hours. After that, the project owner or `grc-builder` could delete it. Production would set this to its audit retention requirement.
 - **That the evidence store was never edited.** Two service accounts can rewrite it and those writes are not logged. The reports in the locked bucket are the durable record.
-- **A long run history.** Every run up to 2026-12-03 was started by hand while building. Scheduled runs began 2026-12-04, so the scheduled history is only as long as the days since then.
+- **That the remediator stays in its lane.** Its custom role is granted on the whole project and includes `storage.buckets.setIamPolicy`, so in principle it could widen its own access. This was reported by an outside review and not tried.
+- **A long run history.** The schedule began 2026-12-04.
 
 The full list is under Known limits in [`docs/CONTROLS.md`](docs/CONTROLS.md).
 
