@@ -129,7 +129,7 @@ Every run up to 2026-12-03 was started by hand while I built the pipeline. The s
 
 | Report | Scheduled runs | Hand runs |
 |---|---|---|
-| POA&M | 4 (2026-12-04 to 2026-12-07) | 2 (2026-12-03) |
+| POA&M | 5 (2026-12-04 to 2026-12-08) | 2 (2026-12-03) |
 | SAR, SSP | 1 each (2026-12-07) | 1 each (2026-12-03) |
 | Gemini digest | 1 (2026-12-07) | 1 (2026-12-03) |
 
