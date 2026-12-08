@@ -8,7 +8,7 @@ The pipeline collects facts about a cloud project every day, stores them as evid
 
 ## What is mine and what is the course's
 
-The six stages, the five starter checks, the gate rules and the lab guides come from the course repo. I deployed them and did not write them.
+The seven stages (0 to 6), the five starter checks, the gate rules and the lab guides come from the course repo. I deployed them and did not write them.
 
 What I added:
 

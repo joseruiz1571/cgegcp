@@ -1,7 +1,7 @@
 # Stage 3: The evidence store. Collect once, own the evidence.
 # - Firestore holds check results (assessments), the framework, and the crosswalk.
 # - A Cloud Storage bucket with a LOCKED retention policy holds reports (Stage 4 writes them).
-# - The collector, a Cloud Run function, runs the five checks over Cloud Asset Inventory daily.
+# - The collector, a Cloud Run function, runs the six checks over Cloud Asset Inventory daily.
 # Identities: grc-collector reads Asset Inventory and writes Firestore, nothing else.
 # grc-builder builds the function. grc-scheduler can invoke this one function, nothing else.
 

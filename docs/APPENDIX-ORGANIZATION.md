@@ -11,7 +11,7 @@
 | Where a control is set | The project | Organization, folder or project, inherited downward |
 | Preventive guardrail | Secure defaults in Terraform + the pull request gate | Org Policy also refuses the request at the API |
 | Reach | Resources created through your pipeline | Every resource, including ones made by hand in the console |
-| Posture findings | Your five checks over Cloud Asset Inventory | Your checks, plus Security Command Center |
+| Posture findings | Your six checks over Cloud Asset Inventory | Your checks, plus Security Command Center |
 | Default service accounts | Get `roles/editor` on new projects (Lab 4's first finding) | Usually blocked by `iam.automaticIamGrantsForDefaultServiceAccounts` |
 
 The pipeline works unchanged inside an Organization. State your tenancy in the first line of your README either way.
@@ -94,7 +94,7 @@ Reference: [Creating and managing custom constraints](https://cloud.google.com/r
 
 Security Command Center is activated for an Organization and produces its own posture findings. On a project with no Organization it is not active and has no command-line activation path (validation finding V1), which is why the collector runs its own checks over Cloud Asset Inventory.
 
-Inside an Organization, treat it as a second evidence source. Keep the five checks, because you can read every line of them and the capstone rubric asks for a check of your own. Add a collector function that reads Security Command Center findings into the same `assessments` collection, stamped with the same `run_id` and `collected_at`, and map them in `controls.json`. Reports still read from Firestore only.
+Inside an Organization, treat it as a second evidence source. Keep the six checks (the five starters and `CHK-STG-03`), because you can read every line of them and the capstone rubric asks for a check of your own. Add a collector function that reads Security Command Center findings into the same `assessments` collection, stamped with the same `run_id` and `collected_at`, and map them in `controls.json`. Reports still read from Firestore only.
 
 Reference: [Security Command Center overview](https://cloud.google.com/security-command-center/docs/security-command-center-overview).
 
