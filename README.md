@@ -1,10 +1,12 @@
 # cgegcp: a GRC evidence pipeline on Google Cloud
 
-**Tenancy statement: this pipeline runs in one Google Cloud project on a personal @gmail.com account, with no Organization above it.** Nothing here needs an Organization, and no organization policy applies to the project.
+My capstone for **Certified GRC Engineer, GCP Specialty (CGE-GCP)** from the GRC Engineering Club Training Academy. It is a fork of [GRCEngClub/cgegcp](https://github.com/GRCEngClub/cgegcp), deployed in my own Google Cloud project and extended with a sixth check, a dated exception register and a required gate on `main`.
 
-This is my capstone for **Certified GRC Engineer, GCP Specialty (CGE-GCP)** from the GRC Engineering Club Training Academy. It is a fork of [GRCEngClub/cgegcp](https://github.com/GRCEngClub/cgegcp), deployed in my own project and extended.
+The pipeline collected facts about a cloud project every day, stored them as evidence, and wrote its reports from that evidence and nothing else.
 
-The pipeline collects facts about a cloud project every day, stores them as evidence, and writes its reports from that evidence and nothing else.
+**The proof to read first:** I made a bucket public on purpose. The scheduled collection caught it, the POA&M held it open until I approved the fix, the next scheduled run fixed it, and the next day's POA&M no longer listed it. [Full record](evidence/05-drill-approve-and-fix.txt).
+
+> **Status, 2026-12-17:** no longer connected to Google Cloud. The scheduled drift check last passed on 2026-12-10 (UTC) and now skips. Everything below describes the pipeline as it ran.
 
 ## The short version
 
@@ -13,7 +15,6 @@ The pipeline collects facts about a cloud project every day, stores them as evid
 - A reporter writes a POA&M every day, and an assessment report and an OSCAL 1.1.2 SSP every Monday, into a bucket with a locked retention policy.
 - A gate tests every pull request's Terraform plan against four policy rules. A ruleset on `main` requires the pull request and all eight checks.
 - A remediator fixes public buckets, but only after a person approves the fix.
-- In a drill, a bucket I made public on purpose was caught by the scheduled collection, held open in the POA&M until I approved the fix, fixed on the next scheduled run, and gone from the next day's POA&M. The full record is in [`evidence/05-drill-approve-and-fix.txt`](evidence/05-drill-approve-and-fix.txt).
 
 ## What is mine and what is the course's
 
@@ -45,6 +46,10 @@ What I added:
 | 6 | `stages/06-enforcement` | Fixes public buckets on a ladder: report-only, approve, auto. Set to `approve` | `grc-remediator` |
 
 The checks, gate rules and design choices, and their NIST CSF 2.0 and SP 800-53 Rev. 5 mappings, are in [`docs/CONTROLS.md`](docs/CONTROLS.md). That page also lists what each pipeline identity can reach. Diagrams from the course are in [`docs/diagrams/`](docs/diagrams/README.md).
+
+## Tenancy
+
+**Tenancy statement: this pipeline runs in one Google Cloud project on a personal @gmail.com account, with no Organization above it.** Nothing here needs an Organization, and no organization policy applies to the project.
 
 ## Deploy from an empty project
 
