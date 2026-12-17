@@ -13,7 +13,7 @@ The pipeline collected facts about a cloud project every day, stored them as evi
 - Seven Terraform stages (0 to 6), each with its own state, build the pipeline in an empty project.
 - A collector runs six checks every morning and writes one result per check and resource to Firestore.
 - A reporter writes a POA&M every day, and an assessment report and an OSCAL 1.1.2 SSP every Monday, into a bucket with a locked retention policy.
-- A gate tests every pull request's Terraform plan against four policy rules. A ruleset on `main` requires the pull request and all eight checks.
+- A gate tests every pull request's Terraform plan against four policy rules. While the pipeline ran, a ruleset on `main` required the pull request and all eight checks. Since 2026-12-17 it requires the pull request and `self-check`, because the seven plan checks need Google Cloud.
 - A remediator fixes public buckets, but only after a person approves the fix.
 
 ## What is mine and what is the course's
@@ -29,7 +29,7 @@ What I added:
 | Three POA&M columns for that decision | `functions/reports/main.py` | So a report shows the decision beside the finding. |
 | Remediator raised to `approve` | `stages/06-enforcement/terraform.tfvars` | The course default is `report_only`. Raised through [pull request 2](https://github.com/joseruiz1571/cgegcp/pull/2) with the gate green. |
 | One open drift issue at a time | `.github/workflows/drift.yml` | The starter opened a new issue every night for the same drift. |
-| A ruleset on `main` | GitHub repository settings | The gate was advisory. Now a merge needs a pull request and all eight checks, with no bypass. |
+| A ruleset on `main` | GitHub repository settings | The gate was advisory. While the pipeline ran, a merge needed a pull request and all eight checks, with no bypass. It now needs a pull request and `self-check`, still with no bypass. |
 | Scanner findings with reasons | `docs/CONTROLS.md`, `#checkov:skip` lines | checkov reports nine low-severity findings. Each is left open with a written reason, because each fix changes a deployed resource I have not tested. |
 | A known-limits list | `docs/CONTROLS.md` | An outside review found claims in the starter text that were wider than the code. |
 
